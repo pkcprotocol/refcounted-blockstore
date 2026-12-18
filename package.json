@@ -1,0 +1,71 @@
+{
+    "name": "@pkcprotocol/refcounted-blockstore",
+    "version": "0.0.0",
+    "description": "An IPFS blockstore for Helia that counts what refers to each block and deletes the blocks nothing needs any more",
+    "type": "module",
+    "main": "./dist/index.js",
+    "types": "./dist/index.d.ts",
+    "exports": {
+        ".": {
+            "types": "./dist/index.d.ts",
+            "import": "./dist/index.js"
+        },
+        "./package.json": "./package.json"
+    },
+    "files": [
+        "dist",
+        "README.md"
+    ],
+    "scripts": {
+        "build": "tsc -p tsconfig.build.json",
+        "typecheck": "tsc -p tsconfig.json --noEmit",
+        "test": "vitest run",
+        "test:watch": "vitest",
+        "bench": "npm run build && node bench/bench.mjs",
+        "clean": "rm -rf dist",
+        "prepare": "husky",
+        "prepublishOnly": "npm run build",
+        "release": "HUSKY=0 release-it --config config/.release-it.json"
+    },
+    "keywords": [
+        "ipfs",
+        "helia",
+        "blockstore",
+        "garbage-collection",
+        "reference-counting",
+        "pin",
+        "pkc"
+    ],
+    "author": "Rinse",
+    "license": "GPL-3.0-or-later",
+    "engines": {
+        "node": ">=22.19.0"
+    },
+    "dependencies": {
+        "@ipld/dag-pb": "4.2.0",
+        "better-sqlite3": "12.9.0",
+        "interface-blockstore": "7.0.1",
+        "multiformats": "14.0.7"
+    },
+    "devDependencies": {
+        "@commitlint/cli": "20.4.3",
+        "@commitlint/config-conventional": "20.4.3",
+        "@release-it/conventional-changelog": "10.0.5",
+        "@types/better-sqlite3": "7.6.13",
+        "@types/node": "22.19.17",
+        "blockstore-core": "7.0.1",
+        "blockstore-fs": "4.0.1",
+        "helia": "7.2.1",
+        "husky": "9.1.7",
+        "release-it": "19.2.4",
+        "typescript": "5.9.3",
+        "vitest": "4.1.12"
+    },
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/pkcprotocol/refcounted-blockstore.git"
+    },
+    "publishConfig": {
+        "access": "public"
+    }
+}
