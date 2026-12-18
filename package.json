@@ -1,6 +1,6 @@
 {
     "name": "@pkcprotocol/refcounted-blockstore",
-    "version": "0.0.0",
+    "version": "0.0.1",
     "description": "An IPFS blockstore for Helia that counts what refers to each block and deletes the blocks nothing needs any more",
     "type": "module",
     "main": "./dist/index.js",
