@@ -14,8 +14,10 @@ type AwaitIterable<T> = Iterable<T> | AsyncIterable<T>;
 const INDEX_BATCH = 1000;
 const INDEX_FLUSH_MS = 100;
 const INDEX_RETRY_MS = 5000;
-// Blocks deleted per transaction: one each would cost a commit per block
+// Blocks deleted per transaction, at most: one each would cost a commit per block. And links let go of, about: each is a
+// row to update, and the transaction holds up the event loop
 const COLLECT_BATCH = 200;
+const COLLECT_BATCH_LINKS = 2000;
 
 export interface RefCountedBlockstoreInit {
     /** Where the bytes live, e.g. a `FsBlockstore`. Opened and closed by the caller. */
@@ -93,7 +95,7 @@ export class RefCountedBlockstore implements Blockstore {
         dropMissing: Statement<[Uint8Array]>;
         remove: Statement<[Uint8Array]>;
         forgetBytes: Statement<[Uint8Array]>;
-        due: Statement<[number, number], { multihash: Buffer }>;
+        due: Statement<[number, number], { multihash: Buffer; links: number }>;
         hold: Statement<[string, Uint8Array, string]>;
         release: Statement<[string, Uint8Array]>;
         isHeld: Statement<[string, Uint8Array], { found: number }>;
@@ -147,7 +149,7 @@ export class RefCountedBlockstore implements Blockstore {
             remove: this.db.prepare("DELETE FROM rcb_blocks WHERE multihash = ?"),
             forgetBytes: this.db.prepare("UPDATE rcb_blocks SET codec = NULL, links = 0, zeroSince = NULL WHERE multihash = ?"),
             due: this.db.prepare(
-                "SELECT multihash FROM rcb_blocks WHERE zeroSince IS NOT NULL AND zeroSince <= ? ORDER BY zeroSince LIMIT ?"
+                "SELECT multihash, links FROM rcb_blocks WHERE zeroSince IS NOT NULL AND zeroSince <= ? ORDER BY zeroSince LIMIT ?"
             ),
             hold: this.db.prepare("INSERT OR IGNORE INTO rcb_holds (owner, multihash, cid) VALUES (?, ?, ?)"),
             release: this.db.prepare("DELETE FROM rcb_holds WHERE owner = ? AND multihash = ?"),
@@ -281,7 +283,10 @@ export class RefCountedBlockstore implements Blockstore {
                 return { deletedBlocks, complete: this.sql.due.all(cutoff, 1).length === 0 };
             const due = this.sql.due.all(cutoff, Math.min(COLLECT_BATCH, maxBlocks - deletedBlocks));
             if (due.length === 0) return { deletedBlocks, complete: true };
-            deletedBlocks += await this.remove({ multihashes: due.map((row) => new Uint8Array(row.multihash)), onlyIfDueBy: cutoff, now });
+            let links = 0;
+            const batch = due.filter((row, i) => (links += row.links) <= COLLECT_BATCH_LINKS || i === 0);
+            deletedBlocks += await this.remove({ multihashes: batch.map((row) => new Uint8Array(row.multihash)), onlyIfDueBy: cutoff, now });
+            await new Promise((resolve) => setImmediate(resolve));
         }
     }
 

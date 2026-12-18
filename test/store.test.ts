@@ -212,6 +212,17 @@ describe("RefCountedBlockstore", () => {
         expect([first.deletedBlocks, second.deletedBlocks]).toEqual([7, 0]);
     });
 
+    it("deletes many large folders, sharing most of their files, in several short transactions", async () => {
+        const files = await Promise.all(Array.from({ length: 300 }, (_, i) => leaf(`file ${i}`)));
+        const folders = await Promise.all(Array.from({ length: 40 }, (_, i) => node(`folder ${i}`, files)));
+        await putAll(store, ...files, ...folders);
+        store.hold({ owner: "x", cid: folders[0]!.cid });
+        expect((await collectNow(store)).deletedBlocks).toBe(39);
+        expect(store.stats()).toEqual({ blocks: 301, holds: 1, unreferencedBlocks: 0 });
+        store.releaseAll({ owner: "x" });
+        expect((await collectNow(store)).deletedBlocks).toBe(301);
+    });
+
     it("atomically() replaces a version in one change, or not at all", async () => {
         const shared = await leaf("shared");
         const [v1, v2] = [await node("v1", [shared]), await node("v2", [shared])];
